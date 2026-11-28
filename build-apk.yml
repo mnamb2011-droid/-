@@ -1,0 +1,71 @@
+name: Build Al-Mawsuah Al-Shafiiyah APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reconstruct Android project hierarchy from flat files
+        run: |
+          set -e
+          mkdir -p app app/src/main app/src/main/assets/db app/src/main/java/com/shafii/encyclopedia app/src/main/java/com/shafii/encyclopedia/data app/src/main/java/com/shafii/encyclopedia/model app/src/main/java/com/shafii/encyclopedia/ui/components app/src/main/java/com/shafii/encyclopedia/ui/screens app/src/main/java/com/shafii/encyclopedia/ui/theme app/src/main/java/com/shafii/encyclopedia/viewmodel app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26 app/src/main/res/values app/src/main/res/values-night app/src/main/res/xml gradle/wrapper
+          mv "root_build.gradle.kts" "build.gradle.kts"
+          mv "app_build.gradle.kts" "app/build.gradle.kts"
+          mv "gradle-wrapper.properties" "gradle/wrapper/gradle-wrapper.properties"
+          mv "proguard-rules.pro" "app/proguard-rules.pro"
+          mv "AndroidManifest.xml" "app/src/main/AndroidManifest.xml"
+          mv "strings.xml" "app/src/main/res/values/strings.xml"
+          mv "colors.xml" "app/src/main/res/values/colors.xml"
+          mv "themes.xml" "app/src/main/res/values/themes.xml"
+          mv "themes_night.xml" "app/src/main/res/values-night/themes.xml"
+          mv "ic_launcher_background.xml" "app/src/main/res/drawable/ic_launcher_background.xml"
+          mv "ic_launcher_foreground.xml" "app/src/main/res/drawable/ic_launcher_foreground.xml"
+          mv "ic_launcher.xml" "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
+          mv "ic_launcher_round.xml" "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+          mv "backup_rules.xml" "app/src/main/res/xml/backup_rules.xml"
+          mv "data_extraction_rules.xml" "app/src/main/res/xml/data_extraction_rules.xml"
+          mv "shafii_encyclopedia_master.db.gz" "app/src/main/assets/db/shafii_encyclopedia_master.db.gz"
+          mv "ShafiiApp.kt" "app/src/main/java/com/shafii/encyclopedia/ShafiiApp.kt"
+          mv "MainActivity.kt" "app/src/main/java/com/shafii/encyclopedia/MainActivity.kt"
+          mv "Models.kt" "app/src/main/java/com/shafii/encyclopedia/model/Models.kt"
+          mv "ArabicUtils.kt" "app/src/main/java/com/shafii/encyclopedia/data/ArabicUtils.kt"
+          mv "DatabaseBootstrapper.kt" "app/src/main/java/com/shafii/encyclopedia/data/DatabaseBootstrapper.kt"
+          mv "EncyclopediaRepository.kt" "app/src/main/java/com/shafii/encyclopedia/data/EncyclopediaRepository.kt"
+          mv "UserDataStore.kt" "app/src/main/java/com/shafii/encyclopedia/data/UserDataStore.kt"
+          mv "MainViewModel.kt" "app/src/main/java/com/shafii/encyclopedia/viewmodel/MainViewModel.kt"
+          mv "Theme.kt" "app/src/main/java/com/shafii/encyclopedia/ui/theme/Theme.kt"
+          mv "CommonComponents.kt" "app/src/main/java/com/shafii/encyclopedia/ui/components/CommonComponents.kt"
+          mv "HomeScreen.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/HomeScreen.kt"
+          mv "SearchScreen.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/SearchScreen.kt"
+          mv "BrowseScreens.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/BrowseScreens.kt"
+          mv "IssueDetailScreen.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/IssueDetailScreen.kt"
+          mv "HeritageScreens.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/HeritageScreens.kt"
+          mv "LibraryAndSettingsScreen.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/LibraryAndSettingsScreen.kt"
+          ls -la app/src/main/assets/db/shafii_encyclopedia_master.db.gz
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlMawsuahAlShafiiyah-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
