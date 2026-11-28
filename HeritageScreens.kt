@@ -1,5 +1,8 @@
 package com.shafii.encyclopedia.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +18,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,14 +41,19 @@ fun HeritageHubScreen(
     references: List<ReferenceBook>,
     referenceBookTypes: List<String>,
     terminology: List<TerminologyItem>,
+    goldenRules: List<FatwaGoldenRule> = emptyList(),
+    fatwaPrompts: List<FatwaSystemPrompt> = emptyList(),
     initialTab: Int = 0,
     onOpenScholar: (Int) -> Unit,
     onOpenReference: (Int) -> Unit
 ) {
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
     var refFilterType by remember { mutableStateOf<String?>(null) }
+    var ruleCategoryFilter by remember { mutableStateOf<String?>(null) }
     var searchText by remember { mutableStateOf("") }
     val ext = LocalShafiiColors.current
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
 
     Column(
         modifier = Modifier
@@ -52,13 +63,16 @@ fun HeritageHubScreen(
         TopAppBar(
             title = {
                 Text(
-                    text = "التراث الشافعي والمصادر",
+                    text = "التراث الشافعي وضوابط الفتوى",
                     style = MaterialTheme.typography.titleLarge
                 )
             }
         )
 
-        TabRow(selectedTabIndex = selectedTab) {
+        ScrollableTabRow(
+            selectedTabIndex = selectedTab,
+            edgePadding = 12.dp
+        ) {
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0; searchText = "" },
@@ -74,6 +88,11 @@ fun HeritageHubScreen(
                 onClick = { selectedTab = 2; searchText = "" },
                 text = { Text("المصطلحات (${ArabicUtils.toArabicDigits(terminology.size)})") }
             )
+            Tab(
+                selected = selectedTab == 3,
+                onClick = { selectedTab = 3; searchText = "" },
+                text = { Text("ضوابط الفتوى (${ArabicUtils.toArabicDigits(goldenRules.size)})") }
+            )
         }
 
         // Filter bar
@@ -88,7 +107,8 @@ fun HeritageHubScreen(
                     when (selectedTab) {
                         0 -> "ابحث عن عالم أو إمام شافعي..."
                         1 -> "ابحث عن كتاب أو مؤلف..."
-                        else -> "ابحث في المصطلحات الشافعية..."
+                        2 -> "ابحث في المصطلحات الشافعية..."
+                        else -> "ابحث في القواعد والضوابط الذهبية للفتوى..."
                     }
                 )
             },
@@ -208,7 +228,7 @@ fun HeritageHubScreen(
                 }
             }
 
-            else -> {
+            2 -> {
                 val filteredTerms = remember(terminology, searchText) {
                     if (searchText.isBlank()) terminology
                     else terminology.filter {
@@ -264,6 +284,222 @@ fun HeritageHubScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = ext.mutedText
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                val categories = remember(goldenRules) {
+                    goldenRules.map { it.categoryAr }.distinct()
+                }
+                val filteredRules = remember(goldenRules, ruleCategoryFilter, searchText) {
+                    goldenRules.filter { r ->
+                        val matchesCat = ruleCategoryFilter == null || r.categoryAr == ruleCategoryFilter
+                        val matchesQ = searchText.isBlank() ||
+                            r.ruleTitleAr.contains(searchText, ignoreCase = true) ||
+                            r.ruleTextAr.contains(searchText, ignoreCase = true) ||
+                            (r.applicationGuidanceAr?.contains(searchText, ignoreCase = true) == true) ||
+                            r.categoryAr.contains(searchText, ignoreCase = true)
+                        matchesCat && matchesQ
+                    }
+                }
+                var expandedPrompt by remember { mutableStateOf(false) }
+
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = ruleCategoryFilter == null,
+                            onClick = { ruleCategoryFilter = null },
+                            label = { Text("الكل (${ArabicUtils.toArabicDigits(goldenRules.size)})") }
+                        )
+                    }
+                    items(categories) { cat ->
+                        FilterChip(
+                            selected = ruleCategoryFilter == cat,
+                            onClick = { ruleCategoryFilter = if (ruleCategoryFilter == cat) null else cat },
+                            label = { Text(cat) }
+                        )
+                    }
+                }
+
+                if (filteredRules.isEmpty() && fatwaPrompts.isEmpty()) {
+                    EmptyStateCard(
+                        icon = Icons.Rounded.Gavel,
+                        title = "لا توجد ضوابط مطابقة",
+                        subtitle = "جرب كلمة بحث أخرى أو اختر جميع التصنيفات."
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // System prompt / Fatwa Methodology card
+                        fatwaPrompts.firstOrNull()?.let { prompt ->
+                            item(key = "fatwa_prompt_${prompt.id}") {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = ext.emeraldContainer,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = prompt.titleAr,
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = FontFamily.Serif,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(
+                                                    text = "الإصدار ${prompt.version} • ${ArabicUtils.toArabicDigits(prompt.rulesCount)} قاعدة • ${ArabicUtils.toArabicDigits(prompt.issuesCount)} مسألة",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ext.goldAccent
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    clipboardManager.setText(AnnotatedString(prompt.promptMarkdown))
+                                                    Toast.makeText(context, "تم نسخ منهجية الإفتاء", Toast.LENGTH_SHORT).show()
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.ContentCopy,
+                                                    contentDescription = "نسخ المنهجية",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+
+                                        if (expandedPrompt) {
+                                            Text(
+                                                text = prompt.promptMarkdown,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+
+                                        TextButton(
+                                            onClick = { expandedPrompt = !expandedPrompt },
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) {
+                                            Text(if (expandedPrompt) "إخفاء نص المنهجية" else "عرض نص منهجية الإفتاء الكاملة")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        items(filteredRules, key = { it.id }) { rule ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, ext.cardBorder)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ScholarlyTagChip(
+                                            text = rule.categoryAr,
+                                            containerColor = ext.goldContainer,
+                                            contentColor = ext.goldAccent
+                                        )
+                                        Text(
+                                            text = "قاعدة #${ArabicUtils.toArabicDigits(rule.id)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ext.mutedText
+                                        )
+                                    }
+
+                                    Text(
+                                        text = rule.ruleTitleAr,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = FontFamily.Serif,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+
+                                    Text(
+                                        text = rule.ruleTextAr,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+
+                                    if (!rule.applicationGuidanceAr.isNullOrBlank()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = ext.emeraldContainer.copy(alpha = 0.65f)
+                                        ) {
+                                            Text(
+                                                text = "التطبيق العملي: ${rule.applicationGuidanceAr}",
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(10.dp),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+
+                                    if (!rule.sourceTitleAr.isNullOrBlank()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(
+                                                    if (!rule.sourceUrl.isNullOrBlank()) {
+                                                        Modifier.clickable {
+                                                            runCatching {
+                                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rule.sourceUrl))
+                                                                context.startActivity(intent)
+                                                            }
+                                                        }
+                                                    } else Modifier
+                                                ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "المصدر: ${rule.sourceTitleAr}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (!rule.sourceUrl.isNullOrBlank()) MaterialTheme.colorScheme.primary else ext.mutedText,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (!rule.sourceUrl.isNullOrBlank()) {
+                                                Icon(
+                                                    Icons.Rounded.OpenInNew,
+                                                    contentDescription = "فتح المصدر",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

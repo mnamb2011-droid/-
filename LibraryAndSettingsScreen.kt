@@ -309,6 +309,7 @@ fun LibraryAndSettingsScreen(
                                 StatLine("الطبعات المحققة", stats.editionsCount)
                                 StatLine("المخطوطات", stats.manuscriptsCount)
                                 StatLine("المصطلحات الشافعية", stats.terminologyCount)
+                                StatLine("الضوابط الذهبية للإفتاء", stats.goldenRulesCount)
                             }
                         }
                     }

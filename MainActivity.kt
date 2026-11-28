@@ -94,6 +94,8 @@ private fun ShafiiNavigationApp(viewModel: MainViewModel) {
     val references by viewModel.references.collectAsState()
     val referenceBookTypes by viewModel.referenceBookTypes.collectAsState()
     val terminology by viewModel.terminology.collectAsState()
+    val goldenRules by viewModel.goldenRules.collectAsState()
+    val fatwaPrompts by viewModel.fatwaPrompts.collectAsState()
     val searchState by viewModel.searchState.collectAsState()
     val bookmarks by viewModel.bookmarks.collectAsState()
     val notes by viewModel.notes.collectAsState()
@@ -192,6 +194,8 @@ private fun ShafiiNavigationApp(viewModel: MainViewModel) {
                     references = references,
                     referenceBookTypes = referenceBookTypes,
                     terminology = terminology,
+                    goldenRules = goldenRules,
+                    fatwaPrompts = fatwaPrompts,
                     initialTab = heritageInitialTab,
                     onOpenScholar = { scholarId -> navController.navigate("scholar/$scholarId") },
                     onOpenReference = { refId -> navController.navigate("reference/$refId") }
@@ -346,7 +350,7 @@ private fun BootstrapSplashScreen(
             )
 
             Text(
-                text = "المرجع الجامع المحرر في الفقه الشافعي — ٤٬٥٠٠ مسألة فقهية",
+                text = "المرجع الجامع المحرر في الفقه الشافعي — ٦٬٨٠٠ مسألة و٣٦ قاعدة ذهبية",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFD9B166),
                 textAlign = TextAlign.Center

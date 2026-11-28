@@ -12,6 +12,7 @@ data class DbStats(
     val manuscriptsCount: Int = 0,
     val scholarsCount: Int = 0,
     val terminologyCount: Int = 0,
+    val goldenRulesCount: Int = 0,
     val contentVersion: String = "",
     val buildStage: String = "",
     val editorialPolicy: String = ""
@@ -252,6 +253,30 @@ data class TerminologyItem(
     val definitionAr: String,
     val synonymsAr: String?,
     val categoryAr: String
+)
+
+data class FatwaGoldenRule(
+    val id: Int,
+    val categoryCode: String,
+    val categoryAr: String,
+    val priorityOrder: Int,
+    val ruleTitleAr: String,
+    val ruleTextAr: String,
+    val applicationGuidanceAr: String?,
+    val sourceTitleAr: String?,
+    val sourceUrl: String?,
+    val updatedAt: String
+)
+
+data class FatwaSystemPrompt(
+    val id: Int,
+    val promptCode: String,
+    val titleAr: String,
+    val version: String,
+    val rulesCount: Int,
+    val issuesCount: Int,
+    val promptMarkdown: String,
+    val updatedAt: String
 )
 
 data class SearchResultItem(

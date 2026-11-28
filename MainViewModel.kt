@@ -67,6 +67,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _terminology = MutableStateFlow<List<TerminologyItem>>(emptyList())
     val terminology: StateFlow<List<TerminologyItem>> = _terminology.asStateFlow()
 
+    private val _goldenRules = MutableStateFlow<List<FatwaGoldenRule>>(emptyList())
+    val goldenRules: StateFlow<List<FatwaGoldenRule>> = _goldenRules.asStateFlow()
+
+    private val _fatwaPrompts = MutableStateFlow<List<FatwaSystemPrompt>>(emptyList())
+    val fatwaPrompts: StateFlow<List<FatwaSystemPrompt>> = _fatwaPrompts.asStateFlow()
+
     private val _searchState = MutableStateFlow(SearchUiState())
     val searchState: StateFlow<SearchUiState> = _searchState.asStateFlow()
 
@@ -104,6 +110,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _references.value = repo.getAllReferences()
                 _referenceBookTypes.value = repo.getReferenceBookTypes()
                 _terminology.value = repo.getAllTerminology()
+                _goldenRules.value = repo.getAllGoldenRules()
+                _fatwaPrompts.value = repo.getFatwaSystemPrompts()
                 refreshUserData()
 
                 _bootstrapState.value = BootstrapState(isReady = true, progress = 1f)

@@ -22,7 +22,7 @@ object DatabaseBootstrapper {
     private const val DB_FILE_NAME = "shafii_encyclopedia_master.db"
     private const val PREFS_NAME = "shafii_db_bootstrap"
     private const val KEY_INSTALLED_VERSION = "installed_content_version"
-    private const val EXPECTED_CONTENT_VERSION = "7.0.0-backbone-complete-4500"
+    private const val EXPECTED_CONTENT_VERSION = "7.3.0-tier2-6800-with-golden-rules"
 
     @Volatile
     private var cachedDb: SQLiteDatabase? = null
@@ -49,7 +49,7 @@ object DatabaseBootstrapper {
             val tempFile = File(dbFile.parentFile, "$DB_FILE_NAME.tmp")
             if (tempFile.exists()) tempFile.delete()
 
-            val expectedUncompressedBytes = 34_529_280L
+            val expectedUncompressedBytes = 54_169_600L
             var copiedBytes = 0L
 
             val assetPath = resolveDatabaseAssetPath(context)

@@ -28,6 +28,7 @@ class EncyclopediaRepository(private val db: SQLiteDatabase) {
             manuscriptsCount = scalarInt("SELECT COUNT(*) FROM manuscripts"),
             scholarsCount = scalarInt("SELECT COUNT(*) FROM scholars"),
             terminologyCount = scalarInt("SELECT COUNT(*) FROM terminology"),
+            goldenRulesCount = if (tableExists("fatwa_golden_rules")) scalarInt("SELECT COUNT(*) FROM fatwa_golden_rules") else 0,
             contentVersion = meta["content_version"] ?: "7.0.0",
             buildStage = meta["build_stage"] ?: "",
             editorialPolicy = meta["editorial_policy"] ?: ""
@@ -848,6 +849,71 @@ class EncyclopediaRepository(private val db: SQLiteDatabase) {
         editionsCount = c.getInt(10),
         manuscriptsCount = c.getInt(11)
     )
+
+
+    suspend fun getAllGoldenRules(): List<FatwaGoldenRule> = withContext(Dispatchers.IO) {
+        if (!tableExists("fatwa_golden_rules")) return@withContext emptyList()
+        val list = mutableListOf<FatwaGoldenRule>()
+        val sql = """
+            SELECT id, category_code, category_ar, priority_order, rule_title_ar,
+                   rule_text_ar, application_guidance_ar, source_title_ar, source_url, updated_at
+            FROM fatwa_golden_rules
+            ORDER BY id ASC
+        """.trimIndent()
+        db.rawQuery(sql, null).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    FatwaGoldenRule(
+                        id = c.getInt(0),
+                        categoryCode = c.getString(1),
+                        categoryAr = c.getString(2),
+                        priorityOrder = c.getInt(3),
+                        ruleTitleAr = c.getString(4),
+                        ruleTextAr = c.getString(5),
+                        applicationGuidanceAr = c.getNullableString(6),
+                        sourceTitleAr = c.getNullableString(7),
+                        sourceUrl = c.getNullableString(8),
+                        updatedAt = c.getString(9)
+                    )
+                )
+            }
+        }
+        list
+    }
+
+    suspend fun getFatwaSystemPrompts(): List<FatwaSystemPrompt> = withContext(Dispatchers.IO) {
+        if (!tableExists("fatwa_system_prompts")) return@withContext emptyList()
+        val list = mutableListOf<FatwaSystemPrompt>()
+        val sql = """
+            SELECT id, prompt_code, title_ar, version, rules_count, issues_count, prompt_markdown, updated_at
+            FROM fatwa_system_prompts
+            ORDER BY id ASC
+        """.trimIndent()
+        db.rawQuery(sql, null).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    FatwaSystemPrompt(
+                        id = c.getInt(0),
+                        promptCode = c.getString(1),
+                        titleAr = c.getString(2),
+                        version = c.getString(3),
+                        rulesCount = c.getInt(4),
+                        issuesCount = c.getInt(5),
+                        promptMarkdown = c.getString(6),
+                        updatedAt = c.getString(7)
+                    )
+                )
+            }
+        }
+        list
+    }
+
+    private fun tableExists(tableName: String): Boolean {
+        db.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1",
+            arrayOf(tableName)
+        ).use { return it.moveToFirst() }
+    }
 
     private fun scalarInt(sql: String): Int {
         db.rawQuery(sql, null).use { c ->
