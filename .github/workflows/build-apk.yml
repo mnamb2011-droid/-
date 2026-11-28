@@ -31,7 +31,7 @@ jobs:
           mv "ic_launcher_round.xml" "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
           mv "backup_rules.xml" "app/src/main/res/xml/backup_rules.xml"
           mv "data_extraction_rules.xml" "app/src/main/res/xml/data_extraction_rules.xml"
-          mv "shafii_encyclopedia_master.db.gz" "app/src/main/assets/db/shafii_encyclopedia_master.db.gz"
+          mv "shafii_encyclopedia_master.db.gz" "app/src/main/assets/db/shafii_encyclopedia_master.bin"
           mv "ShafiiApp.kt" "app/src/main/java/com/shafii/encyclopedia/ShafiiApp.kt"
           mv "MainActivity.kt" "app/src/main/java/com/shafii/encyclopedia/MainActivity.kt"
           mv "Models.kt" "app/src/main/java/com/shafii/encyclopedia/model/Models.kt"
@@ -48,7 +48,7 @@ jobs:
           mv "IssueDetailScreen.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/IssueDetailScreen.kt"
           mv "HeritageScreens.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/HeritageScreens.kt"
           mv "LibraryAndSettingsScreen.kt" "app/src/main/java/com/shafii/encyclopedia/ui/screens/LibraryAndSettingsScreen.kt"
-          ls -la app/src/main/assets/db/shafii_encyclopedia_master.db.gz
+          ls -la app/src/main/assets/db/shafii_encyclopedia_master.bin
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
