@@ -7,10 +7,18 @@ import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 object DatabaseBootstrapper {
-    private const val ASSET_GZ_PATH = "db/shafii_encyclopedia_master.db.gz"
+    private val CANDIDATE_ASSET_PATHS = listOf(
+        "db/shafii_encyclopedia_master.bin",
+        "db/shafii_encyclopedia_master.db.gz",
+        "db/shafii_encyclopedia_master.db",
+        "shafii_encyclopedia_master.bin",
+        "shafii_encyclopedia_master.db.gz",
+        "shafii_encyclopedia_master.db"
+    )
     private const val DB_FILE_NAME = "shafii_encyclopedia_master.db"
     private const val PREFS_NAME = "shafii_db_bootstrap"
     private const val KEY_INSTALLED_VERSION = "installed_content_version"
@@ -44,12 +52,26 @@ object DatabaseBootstrapper {
             val expectedUncompressedBytes = 34_529_280L
             var copiedBytes = 0L
 
-            context.assets.open(ASSET_GZ_PATH).use { assetStream ->
-                GZIPInputStream(BufferedInputStream(assetStream, 65536)).use { gzipStream ->
+            val assetPath = resolveDatabaseAssetPath(context)
+            context.assets.open(assetPath).use { rawStream ->
+                val buffered = BufferedInputStream(rawStream, 65536)
+                buffered.mark(4)
+                val b0 = buffered.read()
+                val b1 = buffered.read()
+                buffered.reset()
+
+                val isGzip = (b0 == 0x1F && b1 == 0x8B)
+                val sourceStream: InputStream = if (isGzip) {
+                    GZIPInputStream(buffered, 65536)
+                } else {
+                    buffered
+                }
+
+                sourceStream.use { input ->
                     FileOutputStream(tempFile).use { out ->
                         val buffer = ByteArray(65536)
                         while (true) {
-                            val read = gzipStream.read(buffer)
+                            val read = input.read(buffer)
                             if (read <= 0) break
                             out.write(buffer, 0, read)
                             copiedBytes += read
@@ -80,5 +102,28 @@ object DatabaseBootstrapper {
         )
         cachedDb = db
         db
+    }
+
+    private fun resolveDatabaseAssetPath(context: Context): String {
+        val assetManager = context.assets
+        for (path in CANDIDATE_ASSET_PATHS) {
+            try {
+                assetManager.open(path).close()
+                return path
+            } catch (_: Exception) {
+                // Try next candidate
+            }
+        }
+        val dbDirFiles = runCatching { assetManager.list("db")?.toList().orEmpty() }.getOrDefault(emptyList())
+        dbDirFiles.firstOrNull { it.contains("shafii", ignoreCase = true) }?.let {
+            return "db/$it"
+        }
+        val rootFiles = runCatching { assetManager.list("")?.toList().orEmpty() }.getOrDefault(emptyList())
+        rootFiles.firstOrNull { it.contains("shafii", ignoreCase = true) }?.let {
+            return it
+        }
+        throw IllegalStateException(
+            "تعذر العثور على ملف قاعدة البيانات داخل التطبيق (db=$dbDirFiles)"
+        )
     }
 }
